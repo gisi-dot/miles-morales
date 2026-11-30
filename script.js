@@ -3,9 +3,10 @@
    MILES MORALES - AI SYSTEM
    JAVASCRIPT ENGINE
    PROJECT MM-01
-   VERSION 2.2
+   VERSION 2.2.1
    CONVERSATION MEMORY // V1.0
    PERSONAL MEMORY // V2.0
+   COMMAND RECOGNITION PATCH
 ===================================== */
 
 const Miles = {
@@ -503,7 +504,15 @@ function systemScan() {
 // COMMAND PROCESSING
 
 function processCommand(command) {
-  const text = command.toLowerCase().trim();
+
+  // NORMALIZE TEXT:
+  // Ignore punctuation, extra spaces and capitalization.
+
+  const text = command
+    .toLowerCase()
+    .replace(/[^\w\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 
   if (!text) return;
 
@@ -534,10 +543,10 @@ function processCommand(command) {
   // SHOW PERSONAL MEMORIES
 
   else if (
-    text === "what do you remember about me" ||
-    text === "what do you remember" ||
-    text === "show my memories" ||
-    text === "show memories"
+    text.includes("what do you remember") ||
+    text.includes("what can you remember") ||
+    text.includes("show my memories") ||
+    text.includes("show memories")
   ) {
     showPersonalMemories();
   }
@@ -798,4 +807,3 @@ addLog("OPENAI CONNECTION PENDING");
 addLog("SYSTEM INITIALIZATION COMPLETE");
 
 console.log("MILES MORALES AI SYSTEM INITIALIZED");
-     

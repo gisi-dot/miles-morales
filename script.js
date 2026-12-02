@@ -3,10 +3,10 @@
    MILES MORALES - AI SYSTEM
    JAVASCRIPT ENGINE
    PROJECT MM-01
-   VERSION 2.3
+   VERSION 2.4
    CONVERSATION MEMORY // V1.0
    PERSONAL MEMORY // V2.0
-   AUTOMATIC MEMORY // V1.0
+   AUTOMATIC MEMORY // V2.0
 ===================================== */
 
 const Miles = {
@@ -230,31 +230,47 @@ function forgetAllPersonalMemories() {
 // AUTOMATIC MEMORY DETECTION
 
 function detectPersonalMemory(command) {
-  const fact = command.trim().replace(/[.!?]+$/, "");
+  const fact = command
+    .trim()
+    .replace(/[.!?]+$/, "");
 
   const patterns = [
     /^i like .+/i,
+    /^i really like .+/i,
     /^i love .+/i,
+    /^i really love .+/i,
     /^i enjoy .+/i,
     /^i prefer .+/i,
     /^i dislike .+/i,
     /^i hate .+/i,
     /^i am interested in .+/i,
     /^i'm interested in .+/i,
+    /^im interested in .+/i,
+    /^i am into .+/i,
+    /^i'm into .+/i,
+    /^im into .+/i,
+    /^i enjoy learning about .+/i,
     /^my favorite .+ is .+/i,
-    /^my favourite .+ is .+/i
+    /^my favourite .+ is .+/i,
+    /^i told you that i like .+/i,
+    /^i told you i like .+/i,
+    /^i told you that i love .+/i,
+    /^i told you i love .+/i
   ];
 
-  return patterns.some(pattern => pattern.test(fact))
-    ? fact
-    : null;
+  const matched = patterns.find(pattern => pattern.test(fact));
+
+  if (!matched) return null;
+
+  return fact;
 }
 
 function handleMemoryConfirmation(text) {
   if (!pendingMemory) return false;
 
   if (
-    ["yes", "yeah", "yep", "sure", "save it"].includes(text)
+    ["yes", "yeah", "yep", "sure", "save it", "yes please"]
+      .includes(text)
   ) {
     const fact = pendingMemory;
     pendingMemory = null;
@@ -264,14 +280,14 @@ function handleMemoryConfirmation(text) {
   }
 
   if (
-    ["no", "nope", "don't", "do not", "cancel"].includes(text)
+    ["no", "nope", "dont", "do not", "cancel", "no thanks"]
+      .includes(text)
   ) {
     pendingMemory = null;
     respond("Okay. I won't save that.");
     return true;
   }
 
-  // A different message cancels the pending confirmation.
   pendingMemory = null;
 
   return false;
@@ -556,7 +572,7 @@ function processCommand(command) {
 
   const text = command
     .toLowerCase()
-    .replace(/[^\w\s]/g, " ")
+    .replace(/[^\w\s']/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
@@ -581,40 +597,49 @@ function processCommand(command) {
     text === "forget everything you remember about me"
   ) {
     forgetAllPersonalMemories();
+    return;
   }
+
 
   // REMEMBER A FACT
 
-  else if (text.startsWith("remember that ")) {
+  if (text.startsWith("remember that ")) {
     rememberFact(command.slice(14));
+    return;
   }
 
-  else if (text.startsWith("remember ")) {
+  if (text.startsWith("remember ")) {
     rememberFact(command.slice(9));
+    return;
   }
+
 
   // SHOW PERSONAL MEMORIES
 
-  else if (
+  if (
     text.includes("what do you remember") ||
     text.includes("what can you remember") ||
     text.includes("show my memories") ||
     text.includes("show memories")
   ) {
     showPersonalMemories();
+    return;
   }
+
 
   // FORGET A SPECIFIC FACT
 
-  else if (text.startsWith("forget ")) {
+  if (text.startsWith("forget ")) {
     const fact = command.slice(7);
 
     forgetFact(fact);
+    return;
   }
+
 
   // CLEAR CONVERSATION HISTORY
 
-  else if (
+  if (
     text === "clear memory" ||
     text === "clear conversation" ||
     text === "forget this conversation"
@@ -622,11 +647,32 @@ function processCommand(command) {
     clearMemory();
 
     respond("Conversation memory cleared. Starting fresh.");
+    return;
   }
+
+
+  // AUTOMATIC MEMORY — CHECK BEFORE BACKEND
+
+  const detectedFact = detectPersonalMemory(command);
+
+  if (detectedFact) {
+    pendingMemory = detectedFact;
+
+    addLog("PERSONAL FACT DETECTED");
+
+    respond(
+      "I noticed something about you: " +
+      detectedFact +
+      ". Would you like me to remember this?"
+    );
+
+    return;
+  }
+
 
   // GREETINGS
 
-  else if (
+  if (
     text.includes("hello") ||
     text.includes("hi miles") ||
     text === "hey"
@@ -744,22 +790,10 @@ function processCommand(command) {
     );
   }
 
-  // AUTOMATIC MEMORY OR BACKEND
+  // BACKEND
 
   else {
-    const detectedFact = detectPersonalMemory(command);
-
-    if (detectedFact) {
-      pendingMemory = detectedFact;
-
-      respond(
-        "I noticed something about you: " +
-        detectedFact +
-        ". Would you like me to remember this?"
-      );
-    } else {
-      askBackend(command);
-    }
+    askBackend(command);
   }
 }
 
@@ -868,9 +902,9 @@ addLog("MILES JAVASCRIPT ENGINE LOADED");
 addLog("CLOUDFLARE BACKEND CONFIGURED");
 addLog("CONVERSATION MEMORY INITIALIZED");
 addLog("PERSONAL MEMORY V2.0 INITIALIZED");
-addLog("AUTOMATIC MEMORY V1.0 INITIALIZED");
+addLog("AUTOMATIC MEMORY V2.0 INITIALIZED");
 addLog("OPENAI CONNECTION PENDING");
 addLog("SYSTEM INITIALIZATION COMPLETE");
 
 console.log("MILES MORALES AI SYSTEM INITIALIZED");
-   
+       

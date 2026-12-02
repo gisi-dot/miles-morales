@@ -3,10 +3,10 @@
    MILES MORALES - AI SYSTEM
    JAVASCRIPT ENGINE
    PROJECT MM-01
-   VERSION 2.2.1
+   VERSION 2.3
    CONVERSATION MEMORY // V1.0
    PERSONAL MEMORY // V2.0
-   COMMAND RECOGNITION PATCH
+   AUTOMATIC MEMORY // V1.0
 ===================================== */
 
 const Miles = {
@@ -43,6 +43,7 @@ const MAX_MEMORY_MESSAGES = 50;
 let conversationHistory = [];
 let personalMemories = [];
 let restoringHistory = false;
+let pendingMemory = null;
 
 
 // CONVERSATION MEMORY
@@ -80,11 +81,7 @@ function restoreMemory() {
     restoringHistory = true;
 
     conversationHistory.forEach(item => {
-      addMessage(
-        item.sender,
-        item.message,
-        item.type
-      );
+      addMessage(item.sender, item.message, item.type);
     });
 
     restoringHistory = false;
@@ -216,6 +213,7 @@ function forgetFact(fact) {
 
 function forgetAllPersonalMemories() {
   personalMemories = [];
+  pendingMemory = null;
 
   try {
     localStorage.removeItem(PERSONAL_MEMORY_KEY);
@@ -226,6 +224,57 @@ function forgetAllPersonalMemories() {
   addLog("ALL PERSONAL MEMORIES CLEARED");
 
   respond("All personal memories have been cleared.");
+}
+
+
+// AUTOMATIC MEMORY DETECTION
+
+function detectPersonalMemory(command) {
+  const fact = command.trim().replace(/[.!?]+$/, "");
+
+  const patterns = [
+    /^i like .+/i,
+    /^i love .+/i,
+    /^i enjoy .+/i,
+    /^i prefer .+/i,
+    /^i dislike .+/i,
+    /^i hate .+/i,
+    /^i am interested in .+/i,
+    /^i'm interested in .+/i,
+    /^my favorite .+ is .+/i,
+    /^my favourite .+ is .+/i
+  ];
+
+  return patterns.some(pattern => pattern.test(fact))
+    ? fact
+    : null;
+}
+
+function handleMemoryConfirmation(text) {
+  if (!pendingMemory) return false;
+
+  if (
+    ["yes", "yeah", "yep", "sure", "save it"].includes(text)
+  ) {
+    const fact = pendingMemory;
+    pendingMemory = null;
+
+    rememberFact(fact);
+    return true;
+  }
+
+  if (
+    ["no", "nope", "don't", "do not", "cancel"].includes(text)
+  ) {
+    pendingMemory = null;
+    respond("Okay. I won't save that.");
+    return true;
+  }
+
+  // A different message cancels the pending confirmation.
+  pendingMemory = null;
+
+  return false;
 }
 
 
@@ -505,9 +554,6 @@ function systemScan() {
 
 function processCommand(command) {
 
-  // NORMALIZE TEXT:
-  // Ignore punctuation, extra spaces and capitalization.
-
   const text = command
     .toLowerCase()
     .replace(/[^\w\s]/g, " ")
@@ -519,6 +565,13 @@ function processCommand(command) {
   addMessage("YOU", command, "message user-message");
 
   addLog("COMMAND RECEIVED");
+
+
+  // MEMORY CONFIRMATION
+
+  if (handleMemoryConfirmation(text)) {
+    return;
+  }
 
 
   // FORGET ALL PERSONAL MEMORIES
@@ -691,10 +744,22 @@ function processCommand(command) {
     );
   }
 
-  // UNKNOWN COMMAND — SEND TO BACKEND
+  // AUTOMATIC MEMORY OR BACKEND
 
   else {
-    askBackend(command);
+    const detectedFact = detectPersonalMemory(command);
+
+    if (detectedFact) {
+      pendingMemory = detectedFact;
+
+      respond(
+        "I noticed something about you: " +
+        detectedFact +
+        ". Would you like me to remember this?"
+      );
+    } else {
+      askBackend(command);
+    }
   }
 }
 
@@ -803,7 +868,9 @@ addLog("MILES JAVASCRIPT ENGINE LOADED");
 addLog("CLOUDFLARE BACKEND CONFIGURED");
 addLog("CONVERSATION MEMORY INITIALIZED");
 addLog("PERSONAL MEMORY V2.0 INITIALIZED");
+addLog("AUTOMATIC MEMORY V1.0 INITIALIZED");
 addLog("OPENAI CONNECTION PENDING");
 addLog("SYSTEM INITIALIZATION COMPLETE");
 
 console.log("MILES MORALES AI SYSTEM INITIALIZED");
+   

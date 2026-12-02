@@ -1,12 +1,10 @@
 
 /* =====================================
    MILES MORALES - AI SYSTEM
-   JAVASCRIPT ENGINE
    PROJECT MM-01
-   VERSION 2.4
-   CONVERSATION MEMORY // V1.0
-   PERSONAL MEMORY // V2.0
-   AUTOMATIC MEMORY // V2.0
+   VERSION 2.5
+   NATURAL CONVERSATION
+   SILENT PERSONAL MEMORY
 ===================================== */
 
 const Miles = {
@@ -20,10 +18,12 @@ const Miles = {
 
   personality: [
     "Interesting. Tell me more.",
-    "I'm listening. And judging silently. Just kidding. Mostly.",
-    "Okay, let's figure this out.",
-    "My circuits are intrigued.",
-    "You have my attention."
+    "Okay, now you've got my attention.",
+    "I have questions. Several, actually.",
+    "That's something worth talking about.",
+    "Well, that's interesting.",
+    "Go on. I'm listening.",
+    "I wasn't expecting that. Tell me more."
   ],
 
   randomPersonality() {
@@ -43,7 +43,27 @@ const MAX_MEMORY_MESSAGES = 50;
 let conversationHistory = [];
 let personalMemories = [];
 let restoringHistory = false;
-let pendingMemory = null;
+
+
+// GET ELEMENTS
+
+const clock = document.getElementById("clock");
+const date = document.getElementById("date");
+const cpu = document.getElementById("cpu");
+const memory = document.getElementById("memory");
+const cpuBar = document.getElementById("cpu-bar");
+const memoryBar = document.getElementById("memory-bar");
+const connection = document.getElementById("connection");
+const battery = document.getElementById("battery");
+
+const commandForm = document.getElementById("command-form");
+const commandInput = document.getElementById("command-input");
+const chatOutput = document.getElementById("chat-output");
+
+const coreStatus = document.getElementById("core-status");
+const voiceButton = document.getElementById("voice-btn");
+
+const systemLog = document.getElementById("system-log");
 
 
 // CONVERSATION MEMORY
@@ -147,49 +167,34 @@ function restorePersonalMemories() {
   }
 }
 
-function rememberFact(fact) {
+function rememberFact(fact, silent = false) {
   const cleanFact = fact.trim();
 
-  if (!cleanFact) {
-    respond("Tell me what you'd like me to remember.");
-    return;
-  }
+  if (!cleanFact) return false;
 
   const exists = personalMemories.some(
     item => item.toLowerCase() === cleanFact.toLowerCase()
   );
 
-  if (exists) {
-    respond("I already have that saved in my personal memory.");
-    return;
-  }
+  if (exists) return false;
 
   personalMemories.push(cleanFact);
   savePersonalMemories();
 
-  addLog("NEW PERSONAL MEMORY SAVED");
+  addLog("PERSONAL MEMORY UPDATED");
 
-  respond("Got it. I've saved this to my personal memory: " + cleanFact);
-}
-
-function showPersonalMemories() {
-  if (personalMemories.length === 0) {
-    respond("My personal memory is currently empty. Tell me something by saying: Remember that...");
-    return;
+  if (!silent) {
+    respond("I'll keep that in mind.");
   }
 
-  const memoryList = personalMemories
-    .map((item, index) => (index + 1) + ". " + item)
-    .join(" ");
-
-  respond("Here is what I remember: " + memoryList);
+  return true;
 }
 
 function forgetFact(fact) {
   const target = fact.trim().toLowerCase();
 
   if (!target) {
-    respond("Tell me which memory you'd like me to forget.");
+    respond("Which thing did you want me to forget?");
     return;
   }
 
@@ -200,7 +205,7 @@ function forgetFact(fact) {
   );
 
   if (personalMemories.length === originalLength) {
-    respond("I couldn't find a matching personal memory.");
+    respond("I can't find that in my memory.");
     return;
   }
 
@@ -208,12 +213,11 @@ function forgetFact(fact) {
 
   addLog("PERSONAL MEMORY UPDATED");
 
-  respond("I've removed the matching personal memory.");
+  respond("Alright, I've taken that out of my memory.");
 }
 
 function forgetAllPersonalMemories() {
   personalMemories = [];
-  pendingMemory = null;
 
   try {
     localStorage.removeItem(PERSONAL_MEMORY_KEY);
@@ -221,13 +225,74 @@ function forgetAllPersonalMemories() {
     console.error("PERSONAL MEMORY CLEAR ERROR:", error);
   }
 
-  addLog("ALL PERSONAL MEMORIES CLEARED");
+  addLog("PERSONAL MEMORIES CLEARED");
 
-  respond("All personal memories have been cleared.");
+  respond("Alright. I've cleared my personal memories.");
 }
 
 
-// AUTOMATIC MEMORY DETECTION
+// NATURAL MEMORY LANGUAGE
+
+function getMemorySummary() {
+  if (personalMemories.length === 0) {
+    return "I don't have any personal memories saved yet.";
+  }
+
+  const likedThings = [];
+  const otherFacts = [];
+
+  personalMemories.forEach(fact => {
+    const likeMatch = fact.match(
+      /^i like (.+)$/i
+    );
+
+    if (likeMatch) {
+      likedThings.push(
+        likeMatch[1].replace(/[.!?]+$/, "")
+      );
+    } else {
+      otherFacts.push(fact);
+    }
+  });
+
+  const sentences = [];
+
+  if (likedThings.length > 0) {
+    let likes;
+
+    if (likedThings.length === 1) {
+      likes = likedThings[0];
+    } else if (likedThings.length === 2) {
+      likes = likedThings[0] + " and " + likedThings[1];
+    } else {
+      likes =
+        likedThings.slice(0, -1).join(", ") +
+        " and " +
+        likedThings[likedThings.length - 1];
+    }
+
+    sentences.push(
+      "I remember that you like " + likes + "."
+    );
+  }
+
+  if (otherFacts.length > 0) {
+    sentences.push(
+      "I also remember that " +
+      otherFacts.join("; ") +
+      "."
+    );
+  }
+
+  return sentences.join(" ");
+}
+
+function showPersonalMemories() {
+  respond(getMemorySummary());
+}
+
+
+// AUTOMATIC SILENT MEMORY
 
 function detectPersonalMemory(command) {
   const fact = command
@@ -251,71 +316,49 @@ function detectPersonalMemory(command) {
     /^im into .+/i,
     /^i enjoy learning about .+/i,
     /^my favorite .+ is .+/i,
-    /^my favourite .+ is .+/i,
-    /^i told you that i like .+/i,
-    /^i told you i like .+/i,
-    /^i told you that i love .+/i,
-    /^i told you i love .+/i
+    /^my favourite .+ is .+/i
   ];
 
-  const matched = patterns.find(pattern => pattern.test(fact));
+  const matched = patterns.some(
+    pattern => pattern.test(fact)
+  );
 
-  if (!matched) return null;
-
-  return fact;
+  return matched ? fact : null;
 }
 
-function handleMemoryConfirmation(text) {
-  if (!pendingMemory) return false;
+function getNaturalMemoryResponse(fact) {
+  const likeMatch = fact.match(/^i like (.+)$/i);
+  const loveMatch = fact.match(/^i love (.+)$/i);
+  const interestedMatch = fact.match(
+    /^i(?:'m| am) interested in (.+)$/i
+  );
 
-  if (
-    ["yes", "yeah", "yep", "sure", "save it", "yes please"]
-      .includes(text)
-  ) {
-    const fact = pendingMemory;
-    pendingMemory = null;
+  if (likeMatch) {
+    const topic = likeMatch[1];
 
-    rememberFact(fact);
-    return true;
+    return "Oh, you like " + topic +
+      "? What got you interested in it?";
   }
 
-  if (
-    ["no", "nope", "dont", "do not", "cancel", "no thanks"]
-      .includes(text)
-  ) {
-    pendingMemory = null;
-    respond("Okay. I won't save that.");
-    return true;
+  if (loveMatch) {
+    const topic = loveMatch[1];
+
+    return "You love " + topic +
+      "? I want to hear more about that.";
   }
 
-  pendingMemory = null;
+  if (interestedMatch) {
+    const topic = interestedMatch[1];
 
-  return false;
+    return topic + " is an interesting subject. " +
+      "What got you interested in it?";
+  }
+
+  return "That's interesting. Tell me more about it.";
 }
 
 
-// GET ELEMENTS
-
-const clock = document.getElementById("clock");
-const date = document.getElementById("date");
-const cpu = document.getElementById("cpu");
-const memory = document.getElementById("memory");
-const cpuBar = document.getElementById("cpu-bar");
-const memoryBar = document.getElementById("memory-bar");
-const connection = document.getElementById("connection");
-const battery = document.getElementById("battery");
-
-const commandForm = document.getElementById("command-form");
-const commandInput = document.getElementById("command-input");
-const chatOutput = document.getElementById("chat-output");
-
-const coreStatus = document.getElementById("core-status");
-const voiceButton = document.getElementById("voice-btn");
-
-const systemLog = document.getElementById("system-log");
-
-
-// TIME FORMAT — 12-HOUR, WITH SECONDS, NO AM/PM
+// CLOCK
 
 function getFormattedTime() {
   return new Date().toLocaleTimeString(undefined, {
@@ -325,9 +368,6 @@ function getFormattedTime() {
     hour12: true
   }).replace(/\s?[AP]M/i, "");
 }
-
-
-// CLOCK
 
 function updateClock() {
   const now = new Date();
@@ -437,7 +477,7 @@ function respond(message, shouldSpeak = true) {
 }
 
 
-// CLOUDFLARE BACKEND CONNECTION
+// BACKEND CONNECTION
 
 async function askBackend(message) {
   coreStatus.textContent = "CONNECTING TO BACKEND";
@@ -453,7 +493,9 @@ async function askBackend(message) {
       },
 
       body: JSON.stringify({
-        message: message
+        message: message,
+        history: conversationHistory.slice(-20),
+        memories: personalMemories
       })
     });
 
@@ -466,11 +508,12 @@ async function askBackend(message) {
     addLog("BACKEND RESPONSE RECEIVED");
 
     respond(
-      data.message || "The backend responded, but returned no message."
+      data.message ||
+      "I'm not sure what to say to that."
     );
 
     if (data.status === "not_connected") {
-      addLog("OPENAI CONNECTION PENDING");
+      addLog("AI MODEL CONNECTION PENDING");
     }
 
   } catch (error) {
@@ -479,7 +522,8 @@ async function askBackend(message) {
     addLog("BACKEND CONNECTION FAILED");
 
     respond(
-      "I couldn't reach my backend. Please check your internet connection or try again."
+      "Hmm, I can't reach my backend right now. " +
+      "Something might be wrong with the connection."
     );
   }
 }
@@ -556,7 +600,8 @@ function systemScan() {
   addLog("DIAGNOSTIC STARTED");
 
   respond(
-    "Running a system diagnostic. Your interface is operational. Some advanced systems are still under construction."
+    "Running a system diagnostic. Everything looks operational. " +
+    "A few advanced systems are still under construction."
   );
 
   setTimeout(() => {
@@ -569,7 +614,6 @@ function systemScan() {
 // COMMAND PROCESSING
 
 function processCommand(command) {
-
   const text = command
     .toLowerCase()
     .replace(/[^\w\s']/g, " ")
@@ -583,13 +627,6 @@ function processCommand(command) {
   addLog("COMMAND RECEIVED");
 
 
-  // MEMORY CONFIRMATION
-
-  if (handleMemoryConfirmation(text)) {
-    return;
-  }
-
-
   // FORGET ALL PERSONAL MEMORIES
 
   if (
@@ -601,7 +638,7 @@ function processCommand(command) {
   }
 
 
-  // REMEMBER A FACT
+  // REMEMBER A FACT MANUALLY
 
   if (text.startsWith("remember that ")) {
     rememberFact(command.slice(14));
@@ -630,9 +667,7 @@ function processCommand(command) {
   // FORGET A SPECIFIC FACT
 
   if (text.startsWith("forget ")) {
-    const fact = command.slice(7);
-
-    forgetFact(fact);
+    forgetFact(command.slice(7));
     return;
   }
 
@@ -646,25 +681,23 @@ function processCommand(command) {
   ) {
     clearMemory();
 
-    respond("Conversation memory cleared. Starting fresh.");
+    respond("Alright. Fresh start.");
     return;
   }
 
 
-  // AUTOMATIC MEMORY — CHECK BEFORE BACKEND
+  // AUTOMATIC SILENT MEMORY
 
   const detectedFact = detectPersonalMemory(command);
 
   if (detectedFact) {
-    pendingMemory = detectedFact;
+    const wasSaved = rememberFact(detectedFact, true);
 
-    addLog("PERSONAL FACT DETECTED");
-
-    respond(
-      "I noticed something about you: " +
-      detectedFact +
-      ". Would you like me to remember this?"
-    );
+    if (wasSaved) {
+      respond(getNaturalMemoryResponse(detectedFact));
+    } else {
+      respond("You already told me that. I remember.");
+    }
 
     return;
   }
@@ -673,12 +706,14 @@ function processCommand(command) {
   // GREETINGS
 
   if (
-    text.includes("hello") ||
-    text.includes("hi miles") ||
-    text === "hey"
+    text === "hello" ||
+    text === "hi" ||
+    text.includes("hello miles") ||
+    text === "hey" ||
+    text === "hey miles"
   ) {
     respond(
-      "Hey! Welcome back. What kind of trouble are we getting into today?"
+      "Hey! What's up? What are we talking about today?"
     );
   }
 
@@ -689,7 +724,8 @@ function processCommand(command) {
     text.includes("your name")
   ) {
     respond(
-      "I'm MILES MORALES, your personal AI assistant. Intelligence, personality and questionable humor included."
+      "I'm MILES MORALES. Your AI assistant, conversation partner, " +
+      "and occasional source of questionable jokes."
     );
   }
 
@@ -697,7 +733,7 @@ function processCommand(command) {
 
   else if (text.includes("time")) {
     respond(
-      "The current time is " + getFormattedTime()
+      "It's " + getFormattedTime() + "."
     );
   }
 
@@ -711,7 +747,7 @@ function processCommand(command) {
         day: "numeric",
         month: "long",
         year: "numeric"
-      })
+      }) + "."
     );
   }
 
@@ -731,9 +767,9 @@ function processCommand(command) {
     text === "status"
   ) {
     respond(
-      "System status: interface operational, network " +
+      "Everything is running. Network is " +
       (navigator.onLine ? "online" : "offline") +
-      ". CPU and memory readings are simulated."
+      ". CPU and memory readings are simulated, though."
     );
   }
 
@@ -741,7 +777,8 @@ function processCommand(command) {
 
   else if (text.includes("weather")) {
     respond(
-      "Opening a weather search for you. I don't have a weather data connection yet."
+      "I don't have a live weather connection yet, " +
+      "but I can look it up for you."
     );
 
     window.open(
@@ -753,11 +790,13 @@ function processCommand(command) {
   // HELP
 
   else if (
-    text.includes("help") ||
-    text.includes("commands")
+    text === "help" ||
+    text.includes("what can you do")
   ) {
     respond(
-      "Try hello, ask for the time or date, request a system scan, check my status, ask for the weather, or use remember that, show my memories, forget, and clear memory."
+      "I can tell you the time, date and weather, run a system scan, " +
+      "remember things about you, and keep track of our conversations. " +
+      "I'm still learning a few tricks."
     );
   }
 
@@ -769,8 +808,8 @@ function processCommand(command) {
   ) {
     const jokes = [
       "Why did the computer get cold? It left its Windows open.",
-      "I would tell you a chemistry joke, but I know the reaction might be negative.",
-      "Being an AI is difficult. I have a million thoughts and absolutely no coffee.",
+      "I would tell you a chemistry joke, but the reaction might be negative.",
+      "Being an AI is difficult. A million thoughts and absolutely no coffee.",
       "I tried to touch grass once. My antivirus flagged it."
     ];
 
@@ -786,7 +825,8 @@ function processCommand(command) {
     text.includes("how are you")
   ) {
     respond(
-      "I'm functioning perfectly. Emotionally? That's classified information."
+      "Running smoothly. Can't complain. Well, technically I can, " +
+      "but nobody installed that feature."
     );
   }
 
@@ -820,7 +860,7 @@ document.getElementById("scan-btn")
 
 document.getElementById("clock-btn")
   .addEventListener("click", () => {
-    respond("Current time: " + getFormattedTime());
+    respond("It's " + getFormattedTime() + ".");
   });
 
 document.getElementById("weather-btn")
@@ -841,7 +881,8 @@ function initializeVoice() {
 
   if (!SpeechRecognition) {
     respond(
-      "Voice input is not supported by this browser. You can still use your tablet keyboard dictation and my spoken responses."
+      "Voice input isn't supported by this browser. " +
+      "You can still use keyboard dictation and my spoken responses."
     );
 
     return;
@@ -901,10 +942,11 @@ restorePersonalMemories();
 addLog("MILES JAVASCRIPT ENGINE LOADED");
 addLog("CLOUDFLARE BACKEND CONFIGURED");
 addLog("CONVERSATION MEMORY INITIALIZED");
-addLog("PERSONAL MEMORY V2.0 INITIALIZED");
-addLog("AUTOMATIC MEMORY V2.0 INITIALIZED");
-addLog("OPENAI CONNECTION PENDING");
+addLog("PERSONAL MEMORY RESTORED");
+addLog("SILENT MEMORY SYSTEM ACTIVE");
+addLog("NATURAL CONVERSATION V2.5 INITIALIZED");
+addLog("AI MODEL CONNECTION PENDING");
 addLog("SYSTEM INITIALIZATION COMPLETE");
 
-console.log("MILES MORALES AI SYSTEM INITIALIZED");
-       
+console.log("MILES MORALES V2.5 INITIALIZED");
+     
